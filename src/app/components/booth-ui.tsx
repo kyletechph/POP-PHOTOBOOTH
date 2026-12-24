@@ -1,4 +1,6 @@
-import { FILTERS, type CameraFilter } from "../lib/filters";
+import { useEffect, useRef } from "react";
+import { applyEffect } from "../lib/effects";
+import { FILTERS, drawFiltered, applyVintage, type CameraFilter } from "../lib/filters";
 
 /** Shared pill / button / card styles from the Figma redesign. */
 export const chip = (on: boolean) =>
@@ -23,12 +25,41 @@ export function tabOf(f: CameraFilter): FilterTab {
   return f.fx || f.id === "normal" ? "Vintage" : "Color";
 }
 
-function Silhouette() {
+const FACE_ICONS: Record<string, string> = {
+  bunny: "🐰", puppy: "🐶", kitty: "🐱", shades: "🕶️", crown: "👑", flowercrown: "🌸", hearteyes: "😍", bigeyes: "👀",
+  freckles: "🟤", visor: "🥽", butterflies: "🦋", beauty: "✨",
+};
+
+let sample: Promise<HTMLImageElement> | null = null;
+function loadSample() {
+  sample ??= new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => { sample = null; reject(new Error("sample photo failed to load")); };
+    img.src = "/brand/filter-sample.jpg";
+  });
+  return sample;
+}
+
+/** The sample face run through the filter itself, so the button shows what you'll get. */
+function FilterThumb({ filter }: { filter: CameraFilter }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadSample().then((img) => {
+      const ctx = ref.current?.getContext("2d", { willReadFrequently: true });
+      if (cancelled || !ctx) return;
+      drawFiltered(ctx, img, filter.css, 0, 0, img.width, img.height, 0, 0, 144, 144);
+      if (filter.effect) applyEffect(filter.effect, ctx, 144, 144, 1);
+      if (filter.fx) applyVintage(ctx, 144, 144, filter.fx);
+    }, () => {});
+    return () => { cancelled = true; };
+  }, [filter]);
   return (
-    <svg viewBox="0 0 40 40" className="w-full h-full" aria-hidden>
-      <circle cx="20" cy="17" r="6" fill="#fff" opacity="0.45" />
-      <path d="M8 40a12 12 0 0 1 24 0z" fill="#fff" opacity="0.45" />
-    </svg>
+    <>
+      <canvas ref={ref} width={144} height={144} className="w-full h-full" aria-hidden />
+      {filter.face && <span className="absolute bottom-0 right-0.5 text-xl leading-tight" aria-hidden>{FACE_ICONS[filter.face]}</span>}
+    </>
   );
 }
 
@@ -71,10 +102,10 @@ export function FilterPicker({ tab, onTabChange, filterId, onPick }: FilterPicke
             className="shrink-0 w-16 lg:w-auto flex flex-col items-center gap-1.5 cursor-pointer"
           >
             <span
-              className={`block w-14 h-14 lg:w-[72px] lg:h-[72px] rounded-[14px] overflow-hidden ${filterId === f.id ? "ring-[3px] ring-[#191d12]" : ""}`}
-              style={{ background: f.id === "normal" ? "#c9ccb8" : f.swatch }}
+              className={`relative block w-14 h-14 lg:w-[72px] lg:h-[72px] rounded-[14px] overflow-hidden ${filterId === f.id ? "ring-[3px] ring-[#191d12]" : ""}`}
+              style={{ background: f.swatch }}
             >
-              <Silhouette />
+              <FilterThumb filter={f} />
             </span>
             <span className={`text-[11px] leading-tight text-center text-[#191d12] ${filterId === f.id ? "font-bold" : ""}`}>{f.label}</span>
           </button>

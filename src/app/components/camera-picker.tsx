@@ -20,6 +20,8 @@ export const CAMERAS: BoothCamera[] = [
   { id: "noir", label: "Noir", description: "Moody black and white", filterId: "noir", flash: "auto" },
   { id: "golden", label: "Golden Hour", description: "Sunset glow", filterId: "golden", flash: "auto" },
   { id: "softglow", label: "Soft Glow", description: "Bright and smooth", filterId: "softglow", flash: "auto" },
+  { id: "toycam", label: "Toy Cam", description: "Bold colors, dark edges", filterId: "toycam", flash: "auto" },
+  { id: "studio", label: "Studio", description: "Bright, smooth portraits", filterId: "studio", flash: "auto" },
   { id: "lomo", label: "Lomo", description: "Bold color, dark corners", filterId: "lomo", flash: "auto" },
 ];
 
@@ -52,6 +54,8 @@ const ART: Record<string, React.ReactNode> = {
   golden: body("#F4A63A", "#FFF1D0"),
   softglow: body("#FFD8E7", "#FC79BD"),
   lomo: body("#A23B3B", "#191D12"),
+  toycam: body("#A3E635", "#FC79BD"),
+  studio: body("#191D12", "#B9D4FF"),
   vintage: (
     <>
       <rect x="34" y="22" width="34" height="16" rx="3" fill="#D9DCCB" />

@@ -7,7 +7,7 @@ import type { FaceLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision
 import wasmLoaderPath from "../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js?url";
 import wasmBinaryPath from "../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm?url";
 
-export type FaceLensId = "bunny" | "puppy" | "kitty" | "shades" | "crown" | "flowercrown" | "hearteyes" | "bigeyes";
+export type FaceLensId = "bunny" | "puppy" | "kitty" | "shades" | "crown" | "flowercrown" | "hearteyes" | "bigeyes" | "freckles" | "visor" | "butterflies" | "beauty";
 
 let tracker: FaceLandmarker | null = null;
 let loading: Promise<void> | null = null;
@@ -168,6 +168,38 @@ const LENSES: Record<Exclude<FaceLensId, "bigeyes">, (ctx: Ctx, f: Face) => void
     heart(ctx, f.eyeL.x, f.eyeL.y, 0.13);
     heart(ctx, f.eyeR.x, f.eyeR.y, 0.13);
     blush(ctx, f);
+  },
+  freckles(ctx, f) {
+    for (const c of [f.cheekL, f.cheekR, { x: f.nose.x, y: f.nose.y - 0.1 }]) {
+      for (const [dx, dy] of [[-0.07, 0], [-0.02, 0.035], [0.03, -0.015], [0.075, 0.025], [0, -0.04]]) {
+        ellipse(ctx, c.x + dx, c.y + dy, 0.011, 0.011, "rgba(122,62,30,0.8)");
+      }
+    }
+  },
+  visor(ctx, f) {
+    ctx.beginPath();
+    ctx.roundRect(-0.5, -0.13, 1, 0.25, 0.12);
+    ctx.fillStyle = "rgba(0,229,255,0.55)";
+    ctx.fill();
+    ctx.strokeStyle = "#b400ff";
+    ctx.lineWidth = 0.035;
+    ctx.stroke();
+  },
+  butterflies(ctx, f) {
+    const spots: [number, number, string][] = [[-0.55, f.top + 0.1, "#b400ff"], [0.55, f.top - 0.05, "#00b8ff"], [0.1, f.top - 0.3, "#ffd23f"], [0.62, 0.35, "#fc79bd"]];
+    for (const [x, y, color] of spots) {
+      for (const s of [-1, 1]) {
+        ellipse(ctx, x + s * 0.065, y - 0.035, 0.07, 0.085, color);
+        ellipse(ctx, x + s * 0.05, y + 0.06, 0.048, 0.055, color);
+      }
+      ellipse(ctx, x, y, 0.014, 0.09, "#191d12");
+    }
+  },
+  beauty(ctx, f) {
+    blush(ctx, f);
+    for (const [x, y] of [[-0.6, f.top + 0.15], [0.62, -0.05], [0.45, f.top - 0.1], [-0.65, 0.5]]) {
+      shape(ctx, "#ffffff", [[x, y - 0.07], [x + 0.018, y - 0.018], [x + 0.07, y], [x + 0.018, y + 0.018], [x, y + 0.07], [x - 0.018, y + 0.018], [x - 0.07, y], [x - 0.018, y - 0.018]]);
+    }
   },
 };
 
