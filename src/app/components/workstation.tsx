@@ -1,9 +1,13 @@
-import { useRef, useEffect, useState, useCallback, Fragment } from "react";
-import { Camera, Zap, Timer, SwitchCamera, X, RefreshCw } from "lucide-react";
+import { useRef, useEffect, useState, useCallback } from "react";
+import { Camera, Zap, Timer, SwitchCamera, X, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { FILTERS, drawFiltered, applyVintage, drawDateStamp, stampText, GRAIN_URL } from "../lib/filters";
 import { applyEffect, drawVideoCover } from "../lib/effects";
-import { FRAMES, STRIP_STYLES, PHOTO_W, PHOTO_H, assembleStrip } from "../lib/strips";
+import { FRAMES, PHOTO_W, PHOTO_H, assembleStrip } from "../lib/strips";
 import { CameraPicker } from "./camera-picker";
+import { FilterPicker, tabOf, chip, card, buttonPrimary, type FilterTab } from "./booth-ui";
+import { CustomizePanel } from "./customize-panel";
+import { ShotReview } from "./shot-review";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
 
 export type CaptureMode = "solo" | "couple" | "family";
 
@@ -25,9 +29,9 @@ interface WorkstationProps {
 }
 
 const MODE_CONFIG = {
-  solo: { label: "SOLO FRAME", count: 1, title: "SOLO", subtitle: "SESSION", description: "High-energy portraits without the studio fees. Align your face within the frame and hit the big button. No blurs allowed." },
-  couple: { label: "COUPLE STRIP", count: 3, title: "COUPLE", subtitle: "STRIP", description: "Three frames, one story. Perfect for duo portraits. Get ready and strike a pose for each snap!" },
-  family: { label: "FAMILY GRID", count: 4, title: "FAMILY", subtitle: "GRID", description: "Four frames, four memories. Gather everyone in the frame and capture your best group moments." },
+  solo: { label: "Solo", count: 1 },
+  couple: { label: "Couple · 3", count: 3 },
+  family: { label: "Family · 4", count: 4 },
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -52,10 +56,15 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
   const [filterId, setFilterId] = useState("normal");
   const [frameId, setFrameId] = useState("white");
   const [styleId, setStyleId] = useState("pop");
+  const [review, setReview] = useState<string[] | null>(null);
+  const [customizing, setCustomizing] = useState(false);
+  const [tab, setTab] = useState<FilterTab>("Vintage");
 
   const config = MODE_CONFIG[captureMode];
   const filter = FILTERS.find((f) => f.id === filterId) ?? FILTERS[0];
   const mirrored = facing === "user";
+
+  useEffect(() => { setTab(tabOf(filter)); }, [filter]);
 
   // Start / restart camera
   useEffect(() => {
@@ -158,54 +167,73 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
 
   const cancelCapture = () => { cancelRef.current = true; };
 
+  /** Count down, flash and grab one frame. Returns null if cancelled. */
+  const takeShot = useCallback(async () => {
+    for (let t = timerSeconds; t > 0; t--) {
+      if (cancelRef.current) break;
+      setCountdown(t);
+      await sleep(1000);
+    }
+    if (cancelRef.current) { setCountdown(null); return null; }
+    setCountdown(0);
+    triggerFlash();
+    await sleep(80);
+    const photo = capturePhoto();
+    setCountdown(null);
+    return photo;
+  }, [timerSeconds, triggerFlash, capturePhoto]);
+
   const startCapture = useCallback(async () => {
-    if (isCapturing || !cameraReady) return;
+    if (isCapturing || !cameraReady || review) return;
     cancelRef.current = false;
     setIsCapturing(true);
     capturedRef.current = [];
     setCapturedPhotos([]);
 
     for (let i = 0; i < config.count; i++) {
-      for (let t = timerSeconds; t > 0; t--) {
-        if (cancelRef.current) break;
-        setCountdown(t);
-        await sleep(1000);
-      }
+      const photo = await takeShot();
       if (cancelRef.current) break;
-      setCountdown(0);
-      triggerFlash();
-      await sleep(80);
-      const photo = capturePhoto();
       if (photo) {
         capturedRef.current = [...capturedRef.current, photo];
         setCapturedPhotos([...capturedRef.current]);
       }
-      setCountdown(null);
       if (i < config.count - 1) await sleep(600);
     }
 
-    if (cancelRef.current || capturedRef.current.length === 0) {
-      setCountdown(null);
-      setCapturedPhotos([]);
-      setIsCapturing(false);
-      return;
-    }
+    if (!cancelRef.current && capturedRef.current.length > 0) setReview(capturedRef.current);
+    setCapturedPhotos([]);
+    setIsCapturing(false);
+  }, [isCapturing, cameraReady, review, config.count, takeShot]);
 
-    const strip = await assembleStrip(capturedRef.current, captureMode, frameId, styleId, Date.now());
-    const session: PhotoSession = {
+  /** Redo a single shot; cancelling keeps the original. */
+  const retake = useCallback(async (index: number) => {
+    const shots = review;
+    if (!shots) return;
+    cancelRef.current = false;
+    setReview(null);
+    setIsCapturing(true);
+    setCapturedPhotos(shots.slice(0, index));
+    await sleep(600);
+    const photo = await takeShot();
+    setCapturedPhotos([]);
+    setIsCapturing(false);
+    setReview(photo ? shots.map((p, i) => (i === index ? photo : p)) : shots);
+  }, [review, takeShot]);
+
+  const makeStrip = useCallback(async () => {
+    if (!review) return;
+    const strip = await assembleStrip(review, captureMode, frameId, styleId, Date.now());
+    onSessionComplete({
       id: Date.now().toString(),
       mode: captureMode,
-      photos: capturedRef.current,
+      photos: review,
       strip,
       timestamp: Date.now(),
       filter: filter.label,
       frame: frameId,
       style: styleId,
-    };
-    setIsCapturing(false);
-    setCapturedPhotos([]);
-    onSessionComplete(session);
-  }, [isCapturing, cameraReady, config.count, timerSeconds, triggerFlash, capturePhoto, captureMode, frameId, styleId, filter.label, onSessionComplete]);
+    });
+  }, [review, captureMode, frameId, styleId, filter.label, onSessionComplete]);
 
   // Space bar = snap
   useEffect(() => {
@@ -223,66 +251,50 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
   const cycleTimer = () => setTimerSeconds((t) => (t === 3 ? 5 : t === 5 ? 10 : 3));
 
   const photoProgress = capturedPhotos.length;
-  const totalPhotos = config.count;
-  const frameBtn = "font-['Lexend',sans-serif] font-bold text-[#191d12] text-xs sm:text-sm uppercase hover:opacity-70 cursor-pointer flex items-center gap-1 min-h-[44px] sm:min-h-0 disabled:opacity-40 disabled:cursor-not-allowed";
+  const totalPhotos = review?.length ?? config.count;
+  const tool = "flex flex-col items-center justify-center gap-1 w-[76px] min-h-[56px] text-xs font-medium text-[#191d12] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+  const flashButton = (className: string, label: React.ReactNode) => (
+    <button onClick={cycleFlash} disabled={isCapturing} className={className}>{label}</button>
+  );
+  const panel = <CustomizePanel styleId={styleId} frameId={frameId} onStyle={setStyleId} onFrame={setFrameId} />;
+  const frame = FRAMES.find((f) => f.id === frameId) ?? FRAMES[0];
 
   return (
-    <div className="bg-[#f7fbe8] flex-1 flex flex-col items-center justify-center py-8 sm:py-12 md:py-16 px-4 sm:px-6 relative overflow-hidden">
-      {/* Decorative floating elements (desktop only) */}
-      <div className="hidden lg:block absolute right-[6%] top-[80px] pointer-events-none z-10">
-        <div className="-rotate-12">
-          <div className="bg-[#b9d4ff] drop-shadow-[4px_4px_0px_black] flex flex-col items-start p-[17px] border border-[#191d12]">
-            <p className="font-['Space_Grotesk',sans-serif] font-bold text-[#191d12] text-sm uppercase">PRO TIP: LOOK UP!</p>
-          </div>
-        </div>
-      </div>
-      <div className="hidden lg:block absolute left-[4%] bottom-[100px] pointer-events-none z-10">
-        <div className="rotate-6">
-          <div className="bg-[#ffd8e7] drop-shadow-[4px_4px_0px_black] flex flex-col items-start p-[17px] border border-[#191d12]">
-            <p className="font-['Space_Grotesk',sans-serif] font-bold text-[#191d12] text-sm uppercase">EST. 2024</p>
-          </div>
-        </div>
-      </div>
+    <>
+      {review && (
+        <ShotReview photos={review} onRetake={retake} onConfirm={makeStrip} onDiscard={() => setReview(null)} />
+      )}
 
-      <div className="mb-6">
-        <CameraPicker
-          filterId={filterId}
-          disabled={isCapturing}
-          onPick={(camera) => {
-            setFilterId(camera.filterId);
-            setFlashMode(camera.flash);
-          }}
-        />
-      </div>
-
-      {/* Mode selector */}
-      <div className="flex flex-col items-center gap-3 sm:gap-4 mb-8 sm:mb-12 w-full">
-        <p className="font-['Lexend',sans-serif] font-black text-[#191d12] text-xs sm:text-sm uppercase tracking-wide">CHOOSE YOUR CANVAS</p>
-        <div className="bg-[#ecf0dd] drop-shadow-[4px_4px_0px_black] flex items-stretch p-[5px] border border-[#191d12] max-w-full">
-          {(["solo", "couple", "family"] as CaptureMode[]).map((m) => (
-            <button
-              key={m}
+      {/* Stays mounted while reviewing so the camera stream isn't lost */}
+      <div className={`flex-1 flex-col lg:flex-row lg:justify-center gap-3 lg:gap-8 px-4 lg:px-8 pb-4 lg:pb-6 ${review ? "hidden" : "flex"}`}>
+        <div className="flex flex-col items-center gap-3 lg:gap-4 w-full lg:max-w-[880px] min-w-0">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex gap-1 p-1 bg-white border border-[#daddcc] rounded-full" role="radiogroup" aria-label="Layout">
+              {(["solo", "couple", "family"] as CaptureMode[]).map((m) => (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={captureMode === m}
+                  disabled={isCapturing}
+                  onClick={() => onCaptureModeChange(m)}
+                  className={`${chip(captureMode === m)} ${captureMode === m ? "" : "!border-transparent"}`}
+                >
+                  {MODE_CONFIG[m].label}
+                </button>
+              ))}
+            </div>
+            <CameraPicker
+              filterId={filterId}
               disabled={isCapturing}
-              onClick={() => onCaptureModeChange(m)}
-              className={`px-2.5 sm:px-6 py-2.5 sm:py-2 font-['Space_Grotesk',sans-serif] text-[11px] sm:text-base uppercase cursor-pointer transition-colors border disabled:cursor-not-allowed ${
-                captureMode === m
-                  ? "bg-[#fc79bd] border-[#191d12] text-[#76014e] font-bold"
-                  : "border-transparent text-[#424936] font-normal hover:bg-white/50"
-              }`}
-            >
-              {MODE_CONFIG[m].label}
-            </button>
-          ))}
-        </div>
-      </div>
+              onPick={(camera) => {
+                setFilterId(camera.filterId);
+                setFlashMode(camera.flash);
+              }}
+            />
+          </div>
 
-      {/* Main camera interface */}
-      <div className="bg-[#a3e635] drop-shadow-[4px_4px_0px_black] flex flex-col md:flex-row gap-8 md:gap-12 items-center max-w-[896px] w-full p-4 sm:p-8 md:p-12 border border-[#191d12] relative">
-
-        {/* Viewfinder + filters */}
-        <div className="w-full md:w-auto md:shrink-0 flex flex-col gap-4 items-center min-w-0">
-          <div className="bg-white drop-shadow-[4px_4px_0px_black] p-2.5 sm:p-[17px] border border-[#191d12] w-full max-w-[484px] md:w-[484px]">
-            <div className="bg-black relative w-full aspect-[4/3] overflow-hidden border border-[#191d12]">
+          {/* 4:3 matches the saved photo, so what you see is what you get */}
+          <div className="bg-[#2a2f22] relative w-full aspect-[4/3] overflow-hidden rounded-[20px] lg:max-w-[calc((100dvh-300px)*4/3)]">
               {!cameraError ? (
                 <video
                   ref={videoRef}
@@ -300,7 +312,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                     <p className="text-white/70 text-sm font-['Space_Grotesk',sans-serif] text-center mb-3">{cameraError}</p>
                     <button
                       onClick={() => setRetryKey((k) => k + 1)}
-                      className="inline-flex items-center gap-2 bg-[#a3e635] text-[#191d12] border border-[#191d12] px-4 py-2 font-['Space_Grotesk',sans-serif] font-bold text-sm uppercase cursor-pointer"
+                      className="inline-flex items-center gap-2 bg-[#a3e635] text-[#191d12] border border-[#191d12] rounded-xl px-4 py-2 font-['Space_Grotesk',sans-serif] font-bold text-sm uppercase cursor-pointer"
                     >
                       <RefreshCw size={14} /> Try again
                     </button>
@@ -349,11 +361,11 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                 </span>
               )}
 
-              {/* Filter badge */}
               {filter.id !== "normal" && (
-                <div className="absolute bottom-3 left-3 z-10 bg-[#191d12]/80 px-2 py-0.5 pointer-events-none">
-                  <span className="font-['Space_Grotesk',sans-serif] font-bold text-[#a3e635] text-[10px] uppercase">{filter.label}</span>
-                </div>
+                <span className="absolute bottom-3 left-3 z-10 bg-white rounded-full px-3 py-1.5 text-xs font-medium pointer-events-none">{filter.label}</span>
+              )}
+              {filter.id === "normal" && !cameraError && (
+                <span className="absolute bottom-3 left-3 z-10 bg-white rounded-full px-3 py-1.5 text-xs font-medium pointer-events-none">Look at the camera</span>
               )}
 
               {canSwitch && (
@@ -361,148 +373,69 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                   onClick={() => !isCapturing && setFacing((f) => (f === "user" ? "environment" : "user"))}
                   disabled={isCapturing}
                   aria-label="Switch camera"
-                  className="absolute top-2 right-2 z-10 w-11 h-11 bg-white/90 border border-[#191d12] flex items-center justify-center cursor-pointer disabled:opacity-40"
+                  className="absolute top-3 right-3 z-10 w-11 h-11 bg-white rounded-full flex items-center justify-center cursor-pointer disabled:opacity-40"
                 >
-                  <SwitchCamera size={18} className="text-[#191d12]" />
+                  <SwitchCamera size={18} />
                 </button>
               )}
-
-              <div className="absolute left-[12px] top-[12px] w-6 h-6 sm:w-8 sm:h-8 border-l border-t border-white opacity-50 pointer-events-none" />
-              <div className="absolute right-[12px] top-[12px] w-6 h-6 sm:w-8 sm:h-8 border-r border-t border-white opacity-50 pointer-events-none" />
-              <div className="absolute left-[12px] bottom-[12px] w-6 h-6 sm:w-8 sm:h-8 border-l border-b border-white opacity-50 pointer-events-none" />
-              <div className="absolute right-[12px] bottom-[12px] w-6 h-6 sm:w-8 sm:h-8 border-r border-b border-white opacity-50 pointer-events-none" />
-            </div>
           </div>
 
-          {/* Filter picker */}
-          <div className="w-full max-w-[484px]">
-            <p className="font-['Lexend',sans-serif] font-black text-[#191d12] text-xs uppercase mb-2">FILTERS <span className="opacity-60">· VINTAGE · BOOTH EFFECTS · SNAP LENSES →</span></p>
-            <div className="flex gap-2 overflow-x-auto pb-2 snap-x -mx-1 px-1" role="radiogroup" aria-label="Camera filters">
-              {FILTERS.map((f, idx) => (
-                <Fragment key={f.id}>
-                  {idx > 0 && (f.group ?? (f.fx ? "vintage" : "")) !== (FILTERS[idx - 1].group ?? (FILTERS[idx - 1].fx ? "vintage" : "")) && (
-                    <span className="shrink-0 w-px self-stretch bg-[#191d12]/40 mx-1" aria-hidden />
-                  )}
-                <button
-                  role="radio"
-                  aria-checked={filterId === f.id}
-                  onClick={() => setFilterId(f.id)}
-                  className={`snap-start shrink-0 flex items-center gap-2 px-3 min-h-[44px] border border-[#191d12] cursor-pointer font-['Space_Grotesk',sans-serif] text-xs uppercase transition-colors ${
-                    filterId === f.id ? "bg-[#191d12] text-[#a3e635] font-bold drop-shadow-[2px_2px_0px_black]" : "bg-white text-[#191d12] hover:bg-[#f0f4e0]"
-                  }`}
-                >
-                  <span className="w-4 h-4 rounded-full border border-[#191d12] shrink-0" style={{ background: f.swatch }} />
-                  {f.label}
-                </button>
-                </Fragment>
-              ))}
-            </div>
+          <div className="lg:hidden w-full">
+            <FilterPicker tab={tab} onTabChange={setTab} filterId={filterId} onPick={setFilterId} />
+          </div>
+
+          <div className="flex items-center justify-center gap-6 lg:gap-7">
+            {flashButton(`${tool} !hidden lg:!flex`, <><Zap size={22} /> Flash {flashMode}</>)}
+            <button onClick={cycleTimer} disabled={isCapturing} className={`${tool} lg:hidden`}>
+              <Timer size={22} /> Timer {timerSeconds}s
+            </button>
+            <button
+              onClick={isCapturing ? cancelCapture : startCapture}
+              disabled={!isCapturing && (!cameraReady || !!cameraError)}
+              aria-label={isCapturing ? "Cancel" : "Snap photo"}
+              className={`w-20 h-20 lg:w-[88px] lg:h-[88px] shrink-0 rounded-full border-2 border-[#191d12] shadow-[4px_4px_0_#191d12] flex items-center justify-center cursor-pointer active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${isCapturing ? "bg-white" : "bg-[#fc79bd]"}`}
+            >
+              {isCapturing ? <X size={34} /> : <Camera size={36} />}
+            </button>
+            <button onClick={cycleTimer} disabled={isCapturing} className={`${tool} !hidden lg:!flex`}>
+              <Timer size={22} /> Timer {timerSeconds}s
+            </button>
+            <button onClick={() => setCustomizing(true)} disabled={isCapturing} className={`${tool} lg:hidden`}>
+              <SlidersHorizontal size={22} /> Customize
+            </button>
           </div>
         </div>
 
-        {/* Controls & metadata */}
-        <div className="flex-1 flex flex-col gap-5 sm:gap-6 items-center md:items-start text-center md:text-left w-full min-w-0">
-          <div className="flex flex-col gap-2 items-center md:items-start">
-            <div className="font-['Lexend',sans-serif] font-black text-[#191d12] text-4xl sm:text-5xl uppercase tracking-tight leading-none">
-              <div>{config.title}</div>
-              <div>{config.subtitle}</div>
-            </div>
-            <div className="flex gap-3 mt-2">
-              <div className="bg-[#191d12] px-2 py-1 border border-[#191d12]">
-                <span className="font-['Space_Grotesk',sans-serif] font-bold text-[#a3e635] text-xs sm:text-sm uppercase">100% FREE</span>
-              </div>
-              <div className="bg-white px-2 py-1 border border-[#191d12]">
-                <span className="font-['Space_Grotesk',sans-serif] font-bold text-[#191d12] text-xs sm:text-sm uppercase">SNAP NOW</span>
-              </div>
-            </div>
+        <aside className="hidden lg:flex flex-col gap-4 w-[360px] shrink-0">
+          <div className={`${card} p-5 flex flex-col gap-4`}>
+            <h2 className="font-['Lexend',sans-serif] font-bold">Filters</h2>
+            <FilterPicker tab={tab} onTabChange={setTab} filterId={filterId} onPick={setFilterId} />
           </div>
-
-          <p className="font-['Lexend',sans-serif] text-[#191d12] text-sm sm:text-base opacity-80 max-w-xs">{config.description}</p>
-
-          {/* Strip style */}
-          <div className="w-full">
-            <p className="font-['Lexend',sans-serif] font-black text-[#191d12] text-xs uppercase mb-2">STRIP STYLE</p>
-            <div className="flex gap-2 flex-wrap justify-center md:justify-start" role="radiogroup" aria-label="Strip style">
-              {STRIP_STYLES.map((st) => (
-                <button
-                  key={st.id}
-                  role="radio"
-                  aria-checked={styleId === st.id}
-                  onClick={() => setStyleId(st.id)}
-                  className={`flex items-center gap-2 px-3 min-h-[44px] border border-[#191d12] cursor-pointer font-['Space_Grotesk',sans-serif] text-xs uppercase transition-colors ${
-                    styleId === st.id ? "bg-[#191d12] text-[#a3e635] font-bold drop-shadow-[2px_2px_0px_black]" : "bg-white text-[#191d12] hover:bg-[#f0f4e0]"
-                  }`}
-                >
-                  <span className="w-4 h-4 border border-[#191d12] shrink-0" style={{ background: st.swatch }} />
-                  {st.label}
-                </button>
-              ))}
-            </div>
+          <div className={`${card} p-5 flex flex-col gap-3`}>
+            <h2 className="font-['Lexend',sans-serif] font-bold">Customize your strip</h2>
+            {panel}
           </div>
-
-          {/* Strip colour (Pop style only) */}
-          {styleId === "pop" && (
-          <div className="w-full">
-            <p className="font-['Lexend',sans-serif] font-black text-[#191d12] text-xs uppercase mb-2">STRIP COLOR</p>
-            <div className="flex gap-2 justify-center md:justify-start" role="radiogroup" aria-label="Strip color">
-              {FRAMES.map((f) => (
-                <button
-                  key={f.id}
-                  role="radio"
-                  aria-checked={frameId === f.id}
-                  aria-label={f.label}
-                  title={f.label}
-                  onClick={() => setFrameId(f.id)}
-                  className={`w-11 h-11 border-2 cursor-pointer transition-transform ${frameId === f.id ? "border-[#191d12] drop-shadow-[3px_3px_0px_black] -translate-y-0.5" : "border-[#191d12]/40"}`}
-                  style={{ background: f.bg }}
-                />
-              ))}
-            </div>
-          </div>
-          )}
-
-          {/* Snap button */}
-          {isCapturing ? (
-            <button
-              onClick={cancelCapture}
-              className="bg-white drop-shadow-[4px_4px_0px_black] rounded-full w-36 h-36 sm:w-48 sm:h-48 flex flex-col items-center justify-center border border-[#191d12] cursor-pointer active:translate-y-[2px]"
-            >
-              <X size={36} className="text-[#191d12] mb-1" />
-              <span className="font-['Lexend',sans-serif] font-black text-[#191d12] text-base sm:text-lg uppercase">CANCEL</span>
-            </button>
-          ) : (
-            <button
-              onClick={startCapture}
-              disabled={!cameraReady || !!cameraError}
-              className="bg-[#fc79bd] drop-shadow-[4px_4px_0px_black] rounded-full w-36 h-36 sm:w-48 sm:h-48 flex flex-col items-center justify-center border border-[#191d12] cursor-pointer md:hover:translate-y-[-2px] active:translate-y-[2px] active:drop-shadow-[2px_2px_0px_black] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Camera size={36} className="text-[#191d12] mb-1" />
-              <span className="font-['Lexend',sans-serif] font-black text-[#191d12] text-base sm:text-lg uppercase">SNAP PHOTO</span>
-            </button>
-          )}
-
-          {/* Settings row */}
-          <div className="flex gap-4 flex-wrap justify-center md:justify-start">
-            <button onClick={cycleFlash} disabled={isCapturing} className={frameBtn}>
-              <Zap size={15} /> FLASH: {flashMode.toUpperCase()}
-            </button>
-            <button onClick={cycleTimer} disabled={isCapturing} className={frameBtn}>
-              <Timer size={15} /> TIMER: {timerSeconds}S
-            </button>
-          </div>
-        </div>
+        </aside>
       </div>
 
-      {/* Mini preview strip during multi-shot */}
-      {capturedPhotos.length > 0 && (
-        <div className="mt-8 flex gap-3 flex-wrap justify-center">
-          {capturedPhotos.map((photo, i) => (
-            <div key={i} className="border-2 border-[#191d12] overflow-hidden drop-shadow-[2px_2px_0px_black]">
-              <img src={photo} alt={`Shot ${i + 1}`} className="w-24 h-16 object-cover" />
+      <Sheet open={customizing} onOpenChange={setCustomizing}>
+        <SheetContent side="bottom" className="bg-[#fafaf4] rounded-t-3xl max-h-[90dvh] overflow-y-auto p-5 gap-4">
+          <SheetTitle className="font-['Lexend',sans-serif] font-bold">Customize your strip</SheetTitle>
+          <SheetDescription className="sr-only">Strip style, color and flash</SheetDescription>
+          {/* Rough preview of the strip colour and layout */}
+          <div className="mx-auto w-24 border border-[#191d12] p-1.5 flex flex-col items-center gap-1" style={{ background: styleId === "pop" ? frame.bg : "#f1e6c8" }} aria-hidden>
+            <div className={`w-full grid gap-1 ${captureMode === "family" ? "grid-cols-2" : "grid-cols-1"}`}>
+              {Array.from({ length: config.count }).map((_, i) => (
+                <div key={i} className="aspect-[4/3] bg-[#2a2f22]" />
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-    </div>
+            <span className="text-[8px] font-black" style={{ color: styleId === "pop" ? frame.fg : "#3b2f1e" }}>POP FRAME</span>
+          </div>
+          {panel}
+          {flashButton(`${chip(false)} self-start`, `Flash: ${flashMode}`)}
+          <button onClick={() => setCustomizing(false)} className={buttonPrimary}>Done</button>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

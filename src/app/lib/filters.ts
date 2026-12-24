@@ -59,6 +59,8 @@ export const FILTERS: CameraFilter[] = [
   { id: "hearts", label: "Hearts", css: "none", swatch: "#ff2d6f", effect: "hearts", group: "snap" },
   { id: "sparkles", label: "Sparkles", css: "none", swatch: "#ffd84d", effect: "sparkles", group: "snap" },
   { id: "flowers", label: "Flowers", css: "none", swatch: "#ff9ac8", effect: "flowers", group: "snap" },
+  { id: "snowfall", label: "Snowfall", css: "none", swatch: "#7fa7d9", effect: "snow", group: "snap" },
+  { id: "softglow", label: "Soft Glow", css: "none", swatch: "#f6d5e3", effect: "softglow" },
   { id: "pop", label: "Pop", css: "saturate(1.7) contrast(1.15)", swatch: "#fc79bd" },
   { id: "bw", label: "B&W", css: "grayscale(1)", swatch: "#9a9a9a" },
   { id: "noir", label: "Noir", css: "grayscale(1) contrast(1.6) brightness(0.9)", swatch: "#191d12" },
