@@ -1,0 +1,27 @@
+/* Each screen slides up as it opens */
+.page-enter { animation: page-enter 0.35s ease-out both; }
+@keyframes page-enter { from { opacity: 0; transform: translateY(14px); } }
+
+/* Intro loading screen */
+.intro-logo { animation: intro-pop 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both, intro-bob 1.4s 0.9s ease-in-out infinite; }
+@keyframes intro-pop { from { opacity: 0; transform: scale(0.3) rotate(-18deg); } }
+@keyframes intro-bob { 50% { transform: translateY(-8px); } }
+.intro-bar { animation: intro-load 2.2s ease-in-out both; }
+@keyframes intro-load { from { width: 0; } to { width: 100%; } }
+
+/* Booth: inviting shutter, bouncy countdown, strip that "prints" out */
+.shutter-ready:not(:disabled) { animation: shutter-pulse 2s ease-in-out infinite; }
+@keyframes shutter-pulse { 50% { transform: scale(1.07); } }
+.count-pop { animation: count-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes count-pop { from { opacity: 0; transform: scale(1.8); } }
+.strip-print { animation: strip-print 1.1s ease-out both; }
+@keyframes strip-print { from { clip-path: inset(0 0 100% 0); transform: translateY(-24px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+
+/* Holiday snow / confetti */
+.festive-fall span { position: absolute; top: -8%; color: #7fa7d9; opacity: 0.75; animation: festive-fall linear infinite; }
+@keyframes festive-fall { to { transform: translate(24px, 112vh) rotate(300deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .intro-logo, .shutter-ready:not(:disabled), .count-pop, .strip-print { animation: none; }
+  .festive-fall { display: none; }
+}

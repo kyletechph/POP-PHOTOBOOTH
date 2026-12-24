@@ -3,7 +3,7 @@ import { Camera, Zap, Timer, SwitchCamera, X, RefreshCw, SlidersHorizontal } fro
 import { FILTERS, drawFiltered, applyVintage, drawDateStamp, stampText, GRAIN_URL } from "../lib/filters";
 import { applyEffect, drawVideoCover } from "../lib/effects";
 import { drawFaceLens, loadFaceTracker } from "../lib/face";
-import { FRAMES, PHOTO_W, PHOTO_H, assembleStrip } from "../lib/strips";
+import { FRAMES, STRIP_STYLES, PHOTO_W, PHOTO_H, assembleStrip } from "../lib/strips";
 import { CameraPicker } from "./camera-picker";
 import { FilterPicker, tabOf, chip, card, buttonPrimary, type FilterTab } from "./booth-ui";
 import { CustomizePanel } from "./customize-panel";
@@ -360,7 +360,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
               {countdown !== null && countdown > 0 && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
                   <div className="bg-black/60 rounded-full w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center">
-                    <span className="text-white font-['Lexend',sans-serif] font-black text-6xl sm:text-[80px] leading-none">{countdown}</span>
+                    <span key={countdown} className="count-pop text-white font-['Lexend',sans-serif] font-black text-6xl sm:text-[80px] leading-none">{countdown}</span>
                   </div>
                 </div>
               )}
@@ -413,7 +413,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
               onClick={isCapturing ? cancelCapture : startCapture}
               disabled={!isCapturing && (!cameraReady || !!cameraError || lensLoading)}
               aria-label={isCapturing ? "Cancel" : "Snap photo"}
-              className={`w-20 h-20 lg:w-[88px] lg:h-[88px] shrink-0 rounded-full border-2 border-[#191d12] shadow-[4px_4px_0_#191d12] flex items-center justify-center cursor-pointer active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${isCapturing ? "bg-white" : "bg-[#fc79bd]"}`}
+              className={`${isCapturing ? "" : "shutter-ready"} w-20 h-20 lg:w-[88px] lg:h-[88px] shrink-0 rounded-full border-2 border-[#191d12] shadow-[4px_4px_0_#191d12] flex items-center justify-center cursor-pointer active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${isCapturing ? "bg-white" : "bg-[#fc79bd]"}`}
             >
               {isCapturing ? <X size={34} /> : <Camera size={36} />}
             </button>
@@ -443,13 +443,13 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
           <SheetTitle className="font-['Lexend',sans-serif] font-bold">Customize your strip</SheetTitle>
           <SheetDescription className="sr-only">Strip style, color and flash</SheetDescription>
           {/* Rough preview of the strip colour and layout */}
-          <div className="mx-auto w-24 border border-[#191d12] p-1.5 flex flex-col items-center gap-1" style={{ background: styleId === "pop" ? frame.bg : "#f1e6c8" }} aria-hidden>
+          <div className="mx-auto w-24 border border-[#191d12] p-1.5 flex flex-col items-center gap-1" style={{ background: styleId === "pop" ? frame.bg : STRIP_STYLES.find((s) => s.id === styleId)?.swatch }} aria-hidden>
             <div className={`w-full grid gap-1 ${captureMode === "family" ? "grid-cols-2" : "grid-cols-1"}`}>
               {Array.from({ length: config.count }).map((_, i) => (
                 <div key={i} className="aspect-[4/3] bg-[#2a2f22]" />
               ))}
             </div>
-            <span className="text-[8px] font-black" style={{ color: styleId === "pop" ? frame.fg : "#3b2f1e" }}>POP FRAME</span>
+            <span className="text-[8px] font-black" style={{ color: styleId === "pop" ? frame.fg : ["film", "xmas", "newyear"].includes(styleId) ? "#fff7e6" : "#3b2f1e" }}>POP FRAME</span>
           </div>
           {panel}
           {flashButton(`${chip(false)} self-start`, `Flash: ${flashMode}`)}

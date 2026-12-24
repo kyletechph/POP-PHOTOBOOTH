@@ -78,7 +78,7 @@ export function DownloadShare({ session, onClose, onNewSession }: DownloadShareP
       <img
         src={session.strip}
         alt="Your photo strip"
-        className="max-h-[45dvh] md:max-h-[75dvh] max-w-full md:max-w-[420px] object-contain border border-[#191d12]"
+        className="strip-print max-h-[45dvh] md:max-h-[75dvh] max-w-full md:max-w-[420px] object-contain border border-[#191d12]"
       />
       <div className="w-full max-w-[420px] flex flex-col gap-3">
         <h2 className={heading}>Your strip is ready</h2>
