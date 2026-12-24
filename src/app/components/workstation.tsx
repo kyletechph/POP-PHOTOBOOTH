@@ -404,15 +404,16 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
               )}
           </div>
 
+          {/* One compact row, so the Snap button stays on screen on phones */}
           {paused && (
-            <div className="flex flex-wrap items-center justify-center gap-3" role="status">
+            <div className="flex items-center justify-center gap-2 w-full" role="status">
               {capturedPhotos.map((photo, i) => (
-                <img key={i} src={photo} alt={`Photo ${i + 1}`} className="w-16 h-12 object-cover rounded-md border border-[#191d12]" />
+                <img key={i} src={photo} alt={`Photo ${i + 1}`} className="w-11 h-8 object-cover rounded border border-[#191d12]" />
               ))}
-              <p className="text-sm font-bold text-center">
-                Photo {photoProgress} of {totalPhotos} done. Change the filter or camera, then snap.
+              <p className="text-xs font-bold leading-tight">
+                {photoProgress} of {totalPhotos} done. Change filter or camera, then snap.
               </p>
-              <button onClick={startOver} className="min-h-[44px] text-sm underline text-[#5f6650] cursor-pointer">Start over</button>
+              <button onClick={startOver} className="shrink-0 min-h-[44px] text-xs underline text-[#5f6650] cursor-pointer">Start over</button>
             </div>
           )}
 
