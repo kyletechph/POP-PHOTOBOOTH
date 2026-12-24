@@ -11,6 +11,8 @@ export const STRIP_STYLES = [
   { id: "booth", label: "Booth", swatch: "#f1e6c8" },
   { id: "bw", label: "Classic B&W", swatch: "#ffffff" },
   { id: "film", label: "Film Reel", swatch: "#15110e" },
+  { id: "xmas", label: "🎄 Christmas", swatch: "#b3261e" },
+  { id: "newyear", label: "🎆 New Year", swatch: "#14163a" },
 ] as const;
 
 export const FRAMES = [
@@ -31,6 +33,8 @@ interface VintageSpec {
   doubleBorder: boolean;
   photoBorder: number;
   paper: { grain: number; vignette: number };
+  /** Holiday pieces scattered on the paper, behind the photos. */
+  decor?: string[];
 }
 
 const VINTAGE: Record<string, VintageSpec> = {
@@ -48,6 +52,16 @@ const VINTAGE: Record<string, VintageSpec> = {
     bg: "#15110e", fg: "#e8b04a", header: "", serif: false,
     side: 72, sprockets: true, doubleBorder: false, photoBorder: 0,
     paper: { grain: 0.1, vignette: 0.2 },
+  },
+  xmas: {
+    bg: "#b3261e", fg: "#fff7e6", header: "MERRY CHRISTMAS", serif: true,
+    side: 28, sprockets: false, doubleBorder: true, photoBorder: 6,
+    paper: { grain: 0.04, vignette: 0.12 }, decor: ["❄", "🎄", "❄", "🎁"],
+  },
+  newyear: {
+    bg: "#14163a", fg: "#ffd84d", header: "HAPPY NEW YEAR", serif: true,
+    side: 28, sprockets: false, doubleBorder: true, photoBorder: 6,
+    paper: { grain: 0.04, vignette: 0.12 }, decor: ["✨", "🎉", "⭐", "🎆"],
   },
 };
 
@@ -141,6 +155,20 @@ export async function assembleStrip(
     ctx.strokeRect(20, 20, canvasW - 40, canvasH - 40);
   }
 
+  if (spec.decor) {
+    ctx.fillStyle = spec.fg;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "30px sans-serif";
+    // Down both margins and along the bottom, clear of the text
+    let n = 0;
+    for (let y = 44; y < canvasH - 30; y += 78) {
+      ctx.fillText(spec.decor[n++ % spec.decor.length], 30, y);
+      ctx.fillText(spec.decor[n++ % spec.decor.length], canvasW - 30, y + 36);
+    }
+    ctx.textBaseline = "alphabetic";
+  }
+
   // Header
   ctx.fillStyle = spec.fg;
   ctx.textAlign = "center";
@@ -182,7 +210,8 @@ export async function assembleStrip(
   }
 
   // Footer: date stamp + brand
-  const footerY = canvasH - FOOTER_H;
+  // Lift the footer clear of a double border
+  const footerY = canvasH - FOOTER_H - (spec.doubleBorder ? 12 : 0);
   ctx.fillStyle = spec.fg;
   ctx.textAlign = "center";
   if (!spec.sprockets) ctx.fillRect(PADDING + spec.side, footerY + 6, canvasW - (PADDING + spec.side) * 2, 2);
@@ -204,6 +233,8 @@ const STORY_BG: Record<string, string> = {
   booth: "#2b2118",
   bw: "#141414",
   film: "#0d0b09",
+  xmas: "#1f5c3a",
+  newyear: "#0b0c22",
 };
 
 /** 1080×1920 (9:16) export for Instagram / Facebook / TikTok stories. */

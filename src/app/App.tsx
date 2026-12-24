@@ -4,6 +4,8 @@ import { Workstation, type CaptureMode, type PhotoSession } from "./components/w
 import { TemplatesGallery } from "./components/templates-gallery";
 import { PhotoGallery } from "./components/photo-gallery";
 import { DownloadShare } from "./components/download-share";
+import { Falling, HolidayBanner, Intro } from "./components/festive";
+import { currentSeason } from "./lib/season";
 import { track } from "./lib/track";
 import { chip } from "./components/booth-ui";
 
@@ -70,6 +72,8 @@ export default function App() {
     </button>
   );
 
+  const season = currentSeason();
+
   const links = (
     <>
       {navItem("workstation", "Booth")}
@@ -80,6 +84,10 @@ export default function App() {
 
   return (
     <div className="flex flex-col min-h-[100dvh] overflow-x-hidden bg-[#fafaf4] pb-[env(safe-area-inset-bottom)]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+      <Intro />
+      {season && <Falling season={season} count={12} />}
+      <HolidayBanner />
+
       {/* Top Nav */}
       <header className="shrink-0 z-40 sticky top-0 bg-[#fafaf4]">
         <div className="flex items-center justify-between px-4 lg:px-8 h-14 lg:h-[72px]">
@@ -101,7 +109,7 @@ export default function App() {
       </header>
 
       {/* Main content */}
-      <main className="flex-1 flex flex-col">
+      <main key={view} className="page-enter flex-1 flex flex-col">
         {view === "workstation" && (
           <Workstation
             captureMode={captureMode}
