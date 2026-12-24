@@ -98,9 +98,9 @@ export function CameraPicker({ filterId, disabled, onPick }: CameraPickerProps) 
     >
       <DialogTrigger
         disabled={disabled}
-        className="bg-white drop-shadow-[4px_4px_0px_black] border border-[#191d12] flex items-center gap-3 px-4 min-h-[56px] cursor-pointer font-['Space_Grotesk',sans-serif] font-bold text-[#191d12] text-sm uppercase disabled:opacity-40 disabled:cursor-not-allowed"
+        className="bg-white border border-[#daddcc] rounded-full flex items-center gap-2 px-4 min-h-[48px] cursor-pointer font-medium text-[#191d12] text-[13px] disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        <CameraArt id={current?.id ?? "digital"} className="w-12 h-9" />
+        <CameraArt id={current?.id ?? "digital"} className="w-9 h-7" />
         Camera: {current?.label ?? "Custom"}
       </DialogTrigger>
 

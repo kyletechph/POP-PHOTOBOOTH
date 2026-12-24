@@ -7,7 +7,7 @@
 export type EffectId =
   | "mirror" | "kaleido" | "tunnel" | "squeeze" | "twirl" | "stretch" | "bulge"
   | "thermal" | "xray" | "comic" | "pencil" | "popart"
-  | "bighead" | "glitch" | "neon" | "dream" | "hearts" | "sparkles" | "flowers";
+  | "bighead" | "glitch" | "neon" | "dream" | "hearts" | "sparkles" | "flowers" | "softglow" | "snow";
 
 type Ctx = CanvasRenderingContext2D;
 type Mapper = (x: number, y: number, out: number[]) => void;
@@ -293,6 +293,41 @@ function stickers(ctx: Ctx, w: number, h: number, emojis: string[], t: number) {
   ctx.restore();
 }
 
+/** Bright, smooth booth look: a blurred copy screened over the photo plus a pink wash. */
+function softGlow(ctx: Ctx, w: number, h: number) {
+  const tmp = document.createElement("canvas");
+  tmp.width = Math.max(8, w >> 2);
+  tmp.height = Math.max(8, h >> 2);
+  tmp.getContext("2d")!.drawImage(ctx.canvas, 0, 0, tmp.width, tmp.height);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "screen";
+  ctx.globalAlpha = 0.4;
+  ctx.drawImage(tmp, 0, 0, w, h);
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = "#ffd3e6";
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+function snow(ctx: Ctx, w: number, h: number, t: number) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#ffffff";
+  const rnd = mulberry32(11);
+  for (let i = 0; i < 120; i++) {
+    const r = (0.002 + rnd() * 0.006) * w;
+    const speed = 0.04 + rnd() * 0.1;
+    const x = rnd() * w + Math.sin(t + rnd() * 6.28) * w * 0.015;
+    const y = ((rnd() + t * speed) % 1) * h;
+    ctx.globalAlpha = 0.5 + rnd() * 0.45;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ---------- public entry ----------
 
 /** Apply an effect in place. `t` is seconds (drives the animated bits in the live preview). */
@@ -364,6 +399,8 @@ export function applyEffect(id: EffectId, ctx: Ctx, w: number, h: number, t = 0)
     case "dream": dream(ctx, w, h); break;
     case "hearts": stickers(ctx, w, h, ["❤️", "💖", "💕", "💗"], t); break;
     case "sparkles": stickers(ctx, w, h, ["✨", "⭐", "🌟", "💫"], t); break;
+    case "softglow": softGlow(ctx, w, h); break;
+    case "snow": snow(ctx, w, h, t); break;
     case "flowers": stickers(ctx, w, h, ["🌸", "🌼", "🌷", "🌺"], t); break;
   }
   ctx.restore();
