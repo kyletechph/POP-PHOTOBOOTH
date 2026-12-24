@@ -1,21 +1,23 @@
-/** Counter storage in Upstash Redis (Vercel → Storage). Files starting with "_" are not routes. */
-const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+/** Counter storage in Supabase (tables from supabase/setup.sql). Files starting with "_" are not routes. */
+const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
+// Server-only key. Never give this a VITE_ prefix: that would ship it to every visitor.
+const key = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-export const hasStore = () => !!(url && token);
+export const hasStore = () => !!(url && key);
 
-export async function redis(commands: (string | number)[][]): Promise<any[]> {
-  const res = await fetch(`${url}/pipeline`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(commands),
+/** Call the Supabase REST API. */
+export async function db(path: string, init: { method?: string; body?: unknown } = {}): Promise<any> {
+  const headers: Record<string, string> = { apikey: key!, "Content-Type": "application/json" };
+  // Legacy service_role keys are JWTs and also go in Authorization; new sb_secret_ keys don't
+  if (key!.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+  const res = await fetch(`${url}/rest/v1/${path}`, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  if (!res.ok) throw new Error(`Database request failed (${res.status})`);
-  const out = (await res.json()) as { result?: unknown; error?: string }[];
-  const failed = out.find((o) => o.error);
-  if (failed) throw new Error(failed.error);
-  return out.map((o) => o.result);
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Database request failed (${res.status}): ${text}`);
+  return text ? JSON.parse(text) : null;
 }
 
 export const EVENTS = ["visit", "strip", "download"] as const;
-export const dayKey = (date: Date) => `stats:${date.toISOString().slice(0, 10)}`; // UTC days
