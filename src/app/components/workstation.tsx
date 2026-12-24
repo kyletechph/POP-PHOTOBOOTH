@@ -201,27 +201,30 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
     return photo;
   }, [timerSeconds, triggerFlash, capturePhoto]);
 
+  /** One press, one shot: between shots the booth waits so the filter or camera can be changed. */
   const startCapture = useCallback(async () => {
     if (isCapturing || !cameraReady || review || lensLoading) return;
     cancelRef.current = false;
     setIsCapturing(true);
-    capturedRef.current = [];
-    setCapturedPhotos([]);
 
-    for (let i = 0; i < config.count; i++) {
-      const photo = await takeShot();
-      if (cancelRef.current) break;
-      if (photo) {
-        capturedRef.current = [...capturedRef.current, photo];
-        setCapturedPhotos([...capturedRef.current]);
-      }
-      if (i < config.count - 1) await sleep(600);
+    const photo = await takeShot();
+    if (photo) {
+      const shots = [...capturedRef.current, photo];
+      const done = shots.length >= config.count;
+      capturedRef.current = done ? [] : shots;
+      setCapturedPhotos(capturedRef.current);
+      if (done) setReview(shots);
     }
-
-    if (!cancelRef.current && capturedRef.current.length > 0) setReview(capturedRef.current);
-    setCapturedPhotos([]);
     setIsCapturing(false);
   }, [isCapturing, cameraReady, review, lensLoading, config.count, takeShot]);
+
+  const startOver = () => {
+    capturedRef.current = [];
+    setCapturedPhotos([]);
+  };
+
+  // A different layout needs a different number of shots
+  useEffect(startOver, [captureMode]);
 
   /** Redo a single shot; cancelling keeps the original. */
   const retake = useCallback(async (index: number) => {
@@ -269,6 +272,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
   const cycleTimer = () => setTimerSeconds((t) => (t === 3 ? 5 : t === 5 ? 10 : 3));
 
   const photoProgress = capturedPhotos.length;
+  const paused = !isCapturing && photoProgress > 0;
   const totalPhotos = review?.length ?? config.count;
   const tool = "flex flex-col items-center justify-center gap-1 w-[76px] min-h-[56px] text-xs font-medium text-[#191d12] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
   const flashButton = (className: string, label: React.ReactNode) => (
@@ -293,7 +297,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                   key={m}
                   role="radio"
                   aria-checked={captureMode === m}
-                  disabled={isCapturing}
+                  disabled={isCapturing || paused}
                   onClick={() => onCaptureModeChange(m)}
                   className={`${chip(captureMode === m)} ${captureMode === m ? "" : "!border-transparent"}`}
                 >
@@ -399,6 +403,18 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                 </button>
               )}
           </div>
+
+          {paused && (
+            <div className="flex flex-wrap items-center justify-center gap-3" role="status">
+              {capturedPhotos.map((photo, i) => (
+                <img key={i} src={photo} alt={`Photo ${i + 1}`} className="w-16 h-12 object-cover rounded-md border border-[#191d12]" />
+              ))}
+              <p className="text-sm font-bold text-center">
+                Photo {photoProgress} of {totalPhotos} done. Change the filter or camera, then snap.
+              </p>
+              <button onClick={startOver} className="min-h-[44px] text-sm underline text-[#5f6650] cursor-pointer">Start over</button>
+            </div>
+          )}
 
           <div className="lg:hidden w-full">
             <FilterPicker tab={tab} onTabChange={setTab} filterId={filterId} onPick={setFilterId} />
