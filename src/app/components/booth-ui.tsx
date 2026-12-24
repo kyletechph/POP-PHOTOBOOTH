@@ -13,10 +13,11 @@ export const buttonSecondary = `${button} bg-white text-[#191d12]`;
 export const card = "bg-white border border-[#daddcc] rounded-[20px]";
 export const heading = "font-['Lexend',sans-serif] font-black text-[#191d12] text-[28px] sm:text-[44px] leading-tight";
 
-export const FILTER_TABS = ["Vintage", "Color", "Effects", "Lenses"] as const;
+export const FILTER_TABS = ["Vintage", "Color", "Face", "Effects", "Lenses"] as const;
 export type FilterTab = (typeof FILTER_TABS)[number];
 
 export function tabOf(f: CameraFilter): FilterTab {
+  if (f.group === "face") return "Face";
   if (f.group === "booth") return "Effects";
   if (f.group === "snap") return "Lenses";
   return f.fx || f.id === "normal" ? "Vintage" : "Color";

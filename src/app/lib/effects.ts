@@ -7,7 +7,7 @@
 export type EffectId =
   | "mirror" | "kaleido" | "tunnel" | "squeeze" | "twirl" | "stretch" | "bulge"
   | "thermal" | "xray" | "comic" | "pencil" | "popart"
-  | "bighead" | "glitch" | "neon" | "dream" | "hearts" | "sparkles" | "flowers" | "softglow" | "snow";
+  | "bighead" | "glitch" | "neon" | "dream" | "hearts" | "sparkles" | "flowers" | "softglow" | "snow" | "vhs" | "split4";
 
 type Ctx = CanvasRenderingContext2D;
 type Mapper = (x: number, y: number, out: number[]) => void;
@@ -328,6 +328,37 @@ function snow(ctx: Ctx, w: number, h: number, t: number) {
   ctx.restore();
 }
 
+function vhs(ctx: Ctx, w: number, h: number, t: number) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // colour bleed
+  ctx.globalCompositeOperation = "lighten";
+  ctx.globalAlpha = 0.5;
+  ctx.drawImage(ctx.canvas, w * 0.008, 0);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = "#000";
+  for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 2);
+  ctx.globalAlpha = 0.25;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, (t * h * 0.2) % h, w, h * 0.02);
+  ctx.globalAlpha = 1;
+  ctx.font = `bold ${Math.round(h * 0.06)}px monospace`;
+  ctx.fillText("▶ PLAY", w * 0.05, h * 0.11);
+  ctx.restore();
+}
+
+function split4(ctx: Ctx, w: number, h: number) {
+  const copy = document.createElement("canvas");
+  copy.width = w;
+  copy.height = h;
+  copy.getContext("2d")!.drawImage(ctx.canvas, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) ctx.drawImage(copy, (x * w) / 2, (y * h) / 2, w / 2, h / 2);
+  ctx.restore();
+}
+
 // ---------- public entry ----------
 
 /** Apply an effect in place. `t` is seconds (drives the animated bits in the live preview). */
@@ -401,6 +432,8 @@ export function applyEffect(id: EffectId, ctx: Ctx, w: number, h: number, t = 0)
     case "sparkles": stickers(ctx, w, h, ["✨", "⭐", "🌟", "💫"], t); break;
     case "softglow": softGlow(ctx, w, h); break;
     case "snow": snow(ctx, w, h, t); break;
+    case "vhs": vhs(ctx, w, h, t); break;
+    case "split4": split4(ctx, w, h); break;
     case "flowers": stickers(ctx, w, h, ["🌸", "🌼", "🌷", "🌺"], t); break;
   }
   ctx.restore();
