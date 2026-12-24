@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./ui/dialog";
+
+export interface BoothCamera {
+  id: string;
+  label: string;
+  description: string;
+  /** Filter this camera loads (see lib/filters.ts). */
+  filterId: string;
+  flash: "auto" | "on";
+}
+
+export const CAMERAS: BoothCamera[] = [
+  { id: "vintage", label: "Vintage", description: "Warm grain, faded film look", filterId: "seventies", flash: "auto" },
+  { id: "disposable", label: "Disposable", description: "Flash and orange date stamp", filterId: "disposable", flash: "on" },
+  { id: "instant", label: "Instant", description: "Soft Polaroid colors", filterId: "polaroid", flash: "auto" },
+  { id: "digital", label: "Digital", description: "Clean and sharp, no filter", filterId: "normal", flash: "auto" },
+];
+
+function Lens({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <>
+      <circle cx={x} cy={y} r={r} fill="#D9DCCB" />
+      <circle cx={x} cy={y} r={r * 0.72} fill="#191D12" />
+      <circle cx={x} cy={y} r={r * 0.42} fill="#35506B" />
+      <circle cx={x - r * 0.18} cy={y - r * 0.18} r={r * 0.12} fill="#FFFFFF" stroke="none" />
+    </>
+  );
+}
+
+const ART: Record<string, React.ReactNode> = {
+  vintage: (
+    <>
+      <rect x="34" y="22" width="34" height="16" rx="3" fill="#D9DCCB" />
+      <rect x="142" y="26" width="22" height="12" rx="3" fill="#FC79BD" />
+      <rect x="14" y="36" width="172" height="100" rx="14" fill="#F1E6C8" />
+      <rect x="14" y="62" width="172" height="52" fill="#4A3B2A" />
+      <rect x="132" y="44" width="34" height="14" rx="3" fill="#B9D4FF" />
+      <Lens x={92} y={88} r={38} />
+    </>
+  ),
+  disposable: (
+    <>
+      <rect x="12" y="38" width="176" height="94" rx="8" fill="#F2C230" />
+      <rect x="12" y="38" width="176" height="24" fill="#191D12" />
+      <rect x="28" y="72" width="42" height="24" rx="3" fill="#FFF7D6" />
+      <rect x="142" y="72" width="28" height="18" rx="3" fill="#D9DCCB" />
+      <Lens x={108} y={96} r={27} />
+    </>
+  ),
+  instant: (
+    <>
+      <rect x="30" y="16" width="140" height="120" rx="20" fill="#FFFFFF" />
+      <rect x="50" y="116" width="100" height="10" rx="3" fill="#191D12" />
+      <rect x="48" y="28" width="28" height="18" rx="4" fill="#B9D4FF" />
+      <circle cx="145" cy="37" r="9" fill="#FC79BD" />
+      <Lens x={100} y={75} r={34} />
+    </>
+  ),
+  digital: (
+    <>
+      <rect x="132" y="28" width="28" height="12" rx="3" fill="#FC79BD" />
+      <rect x="16" y="38" width="168" height="94" rx="16" fill="#C9CFD6" />
+      <rect x="30" y="50" width="32" height="14" rx="3" fill="#FFFFFF" />
+      <Lens x={118} y={88} r={34} />
+    </>
+  ),
+};
+
+function CameraArt({ id, className }: { id: string; className: string }) {
+  return (
+    <svg viewBox="0 0 200 150" className={className} stroke="#191D12" strokeWidth="4" strokeLinejoin="round" aria-hidden>
+      {ART[id]}
+    </svg>
+  );
+}
+
+interface CameraPickerProps {
+  /** Current filter, so the picker reflects what's actually applied. */
+  filterId: string;
+  disabled?: boolean;
+  onPick: (camera: BoothCamera) => void;
+}
+
+export function CameraPicker({ filterId, disabled, onPick }: CameraPickerProps) {
+  const current = CAMERAS.find((c) => c.filterId === filterId);
+  const [open, setOpen] = useState(false);
+  const [draftId, setDraftId] = useState(CAMERAS[0].id);
+  const draft = CAMERAS.find((c) => c.id === draftId) ?? CAMERAS[0];
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (o) setDraftId(current?.id ?? CAMERAS[0].id);
+        setOpen(o);
+      }}
+    >
+      <DialogTrigger
+        disabled={disabled}
+        className="bg-white drop-shadow-[4px_4px_0px_black] border border-[#191d12] flex items-center gap-3 px-4 min-h-[56px] cursor-pointer font-['Space_Grotesk',sans-serif] font-bold text-[#191d12] text-sm uppercase disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <CameraArt id={current?.id ?? "digital"} className="w-12 h-9" />
+        Camera: {current?.label ?? "Custom"}
+      </DialogTrigger>
+
+      <DialogContent className="bg-[#f7fbe8] border-[#191d12] sm:max-w-3xl max-h-[90dvh] overflow-y-auto">
+        <DialogTitle className="font-['Lexend',sans-serif] font-black text-[#191d12] text-2xl sm:text-3xl text-center">
+          Choose your camera
+        </DialogTitle>
+        <DialogDescription className="text-center text-[#424936]">Each camera gives your strip its own look.</DialogDescription>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" role="radiogroup" aria-label="Camera">
+          {CAMERAS.map((c) => (
+            <button
+              key={c.id}
+              role="radio"
+              aria-checked={draftId === c.id}
+              onClick={() => setDraftId(c.id)}
+              className={`flex flex-col items-center gap-2 rounded-2xl p-3 cursor-pointer text-[#191d12] ${
+                draftId === c.id ? "bg-[#ffd8e7] border-[3px] border-[#191d12]" : "bg-white border border-[#191d12]/20"
+              }`}
+            >
+              <CameraArt id={c.id} className="w-full max-w-[140px]" />
+              <span className="font-['Lexend',sans-serif] font-bold">{c.label}</span>
+              <span className="font-['Space_Grotesk',sans-serif] text-xs opacity-70 text-center">{c.description}</span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          onClick={() => {
+            onPick(draft);
+            setOpen(false);
+          }}
+          className="justify-self-center bg-[#191d12] text-[#a3e635] rounded-xl px-6 min-h-[48px] cursor-pointer font-['Lexend',sans-serif] font-bold text-sm"
+        >
+          Use {draft.label} camera
+        </button>
+      </DialogContent>
+    </Dialog>
+  );
+}
