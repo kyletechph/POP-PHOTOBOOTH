@@ -81,7 +81,8 @@ export default function App() {
       {/* Top Nav */}
       <header className="shrink-0 z-40 sticky top-0 bg-[#fafaf4]">
         <div className="flex items-center justify-between px-4 lg:px-8 h-14 lg:h-[72px]">
-          <button onClick={() => go("workstation")} className="font-['Lexend',sans-serif] font-black text-[#191d12] text-lg lg:text-[22px] cursor-pointer">
+          <button onClick={() => go("workstation")} className="font-['Lexend',sans-serif] font-black text-[#191d12] text-lg lg:text-[22px] cursor-pointer flex items-center gap-2">
+            <img src="/brand/mark.svg" alt="" className="w-8 h-8 lg:w-10 lg:h-10" />
             POP FRAME
           </button>
           <nav className="hidden md:flex gap-2" aria-label="Main">{links}</nav>
