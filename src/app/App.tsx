@@ -4,6 +4,7 @@ import { Workstation, type CaptureMode, type PhotoSession } from "./components/w
 import { TemplatesGallery } from "./components/templates-gallery";
 import { PhotoGallery } from "./components/photo-gallery";
 import { DownloadShare } from "./components/download-share";
+import { track } from "./lib/track";
 import { chip } from "./components/booth-ui";
 
 type View = "workstation" | "templates" | "gallery" | "download";
@@ -49,6 +50,7 @@ export default function App() {
   function handleSessionComplete(session: PhotoSession) {
     setSessions((prev) => [...prev, session]);
     setActiveSession(session);
+    track("strip");
     go("download");
   }
 

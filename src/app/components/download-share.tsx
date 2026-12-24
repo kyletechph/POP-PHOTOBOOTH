@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Download, Share2, Check } from "lucide-react";
 import { makeStory } from "../lib/strips";
 import type { PhotoSession } from "./workstation";
+import { track } from "../lib/track";
 import { buttonAccent, buttonPrimary, buttonSecondary, heading } from "./booth-ui";
 
 interface DownloadShareProps {
@@ -42,6 +43,7 @@ export function DownloadShare({ session, onClose, onNewSession }: DownloadShareP
     a.download = `popframe-${session.mode}-${session.id}${suffix}.jpg`;
     a.click();
     setDownloaded(true);
+    track("download");
   }
 
   // 9:16 story: opens the phone's share sheet (Instagram, Facebook, TikTok, Messenger…)

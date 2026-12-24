@@ -1,5 +1,6 @@
 import { Download, Share2, Trash2 } from "lucide-react";
 import type { PhotoSession } from "./workstation";
+import { track } from "../lib/track";
 import { buttonPrimary, card, heading } from "./booth-ui";
 
 interface PhotoGalleryProps {
@@ -25,6 +26,7 @@ export function PhotoGallery({ sessions, onViewSession, onDeleteSession, onNewSe
     a.href = session.strip;
     a.download = `popframe-${session.mode}-${session.id}.jpg`;
     a.click();
+    track("download");
   }
 
   const action = "w-11 h-11 flex items-center justify-center rounded-full hover:bg-[#f0f4e0] cursor-pointer";

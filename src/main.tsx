@@ -1,11 +1,17 @@
 
   import { createRoot } from "react-dom/client";
   import App from "./app/App.tsx";
+  import Admin from "./app/admin.tsx";
   import { inject } from "@vercel/analytics";
+  import { trackVisit } from "./app/lib/track.ts";
   import "./styles/index.css";
 
-  // Visitor counts, shown in the Vercel dashboard (Analytics tab)
-  inject();
+  const isAdmin = window.location.pathname.replace(/\/$/, "") === "/admin";
 
-  createRoot(document.getElementById("root")!).render(<App />);
-  
+  // Visitor counts for the Vercel dashboard and the /admin page
+  if (!isAdmin) {
+    inject();
+    trackVisit();
+  }
+
+  createRoot(document.getElementById("root")!).render(isAdmin ? <Admin /> : <App />);
