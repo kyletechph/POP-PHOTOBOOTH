@@ -1,4 +1,5 @@
 import type { EffectId } from "./effects";
+import type { FaceLensId } from "./face";
 
 export interface VintageFx {
   /** 0–1 film grain strength */
@@ -20,7 +21,9 @@ export interface CameraFilter {
   /** Burn an orange date stamp into the corner, like a disposable camera. */
   dateStamp?: boolean;
   /** Picker section: "vintage" | "booth" | "snap". */
-  group?: "vintage" | "booth" | "snap";
+  group?: "vintage" | "booth" | "snap" | "face";
+  /** Sticker lens that follows the face (see face.ts). */
+  face?: FaceLensId;
   /** CSS filter string — used for the live preview AND baked into the capture. */
   css: string;
   swatch: string;
@@ -60,7 +63,22 @@ export const FILTERS: CameraFilter[] = [
   { id: "sparkles", label: "Sparkles", css: "none", swatch: "#ffd84d", effect: "sparkles", group: "snap" },
   { id: "flowers", label: "Flowers", css: "none", swatch: "#ff9ac8", effect: "flowers", group: "snap" },
   { id: "snowfall", label: "Snowfall", css: "none", swatch: "#7fa7d9", effect: "snow", group: "snap" },
+  { id: "vhs", label: "VHS", css: "none", swatch: "#5a4fcf", effect: "vhs", group: "snap" },
+  { id: "split4", label: "Four Screen", css: "none", swatch: "#41c98a", effect: "split4", group: "booth" },
+  { id: "bunny", label: "Bunny Ears", css: "none", swatch: "#ff9ac8", face: "bunny", group: "face" },
+  { id: "puppy", label: "Puppy", css: "none", swatch: "#a0673f", face: "puppy", group: "face" },
+  { id: "kitty", label: "Kitty", css: "none", swatch: "#4a4a55", face: "kitty", group: "face" },
+  { id: "shades", label: "Shades", css: "none", swatch: "#333a44", face: "shades", group: "face" },
+  { id: "crown", label: "Crown", css: "none", swatch: "#ffd23f", face: "crown", group: "face" },
+  { id: "flowercrown", label: "Flower Crown", css: "none", swatch: "#ff7fb0", face: "flowercrown", group: "face" },
+  { id: "hearteyes", label: "Heart Eyes", css: "none", swatch: "#ff2d6f", face: "hearteyes", group: "face" },
+  { id: "bigeyes", label: "Big Eyes", css: "none", swatch: "#7fc8ff", face: "bigeyes", group: "face" },
   { id: "softglow", label: "Soft Glow", css: "none", swatch: "#f6d5e3", effect: "softglow" },
+  { id: "golden", label: "Golden Hour", css: "sepia(0.3) saturate(1.5) brightness(1.08) hue-rotate(-8deg)", swatch: "#f4a63a" },
+  { id: "tealorange", label: "Teal & Orange", css: "sepia(0.4) saturate(2) hue-rotate(-18deg) contrast(1.1)", swatch: "#1f9e9a" },
+  { id: "cleanskin", label: "Clean Skin", css: "brightness(1.1) contrast(0.92) saturate(1.05)", swatch: "#f6cdb4" },
+  { id: "moody", label: "Moody", css: "contrast(1.25) brightness(0.86) saturate(0.75)", swatch: "#3d4a55" },
+  { id: "peach", label: "Peach", css: "sepia(0.25) saturate(1.3) hue-rotate(-20deg) brightness(1.1)", swatch: "#ffb59a" },
   { id: "pop", label: "Pop", css: "saturate(1.7) contrast(1.15)", swatch: "#fc79bd" },
   { id: "bw", label: "B&W", css: "grayscale(1)", swatch: "#9a9a9a" },
   { id: "noir", label: "Noir", css: "grayscale(1) contrast(1.6) brightness(0.9)", swatch: "#191d12" },

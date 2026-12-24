@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from "react";
 import { Camera, Zap, Timer, SwitchCamera, X, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { FILTERS, drawFiltered, applyVintage, drawDateStamp, stampText, GRAIN_URL } from "../lib/filters";
 import { applyEffect, drawVideoCover } from "../lib/effects";
+import { drawFaceLens, loadFaceTracker } from "../lib/face";
 import { FRAMES, PHOTO_W, PHOTO_H, assembleStrip } from "../lib/strips";
 import { CameraPicker } from "./camera-picker";
 import { FilterPicker, tabOf, chip, card, buttonPrimary, type FilterTab } from "./booth-ui";
@@ -59,12 +60,26 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
   const [review, setReview] = useState<string[] | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const [tab, setTab] = useState<FilterTab>("Vintage");
+  const [lensState, setLensState] = useState<"loading" | "ready" | "failed">("loading");
 
   const config = MODE_CONFIG[captureMode];
   const filter = FILTERS.find((f) => f.id === filterId) ?? FILTERS[0];
   const mirrored = facing === "user";
 
   useEffect(() => { setTab(tabOf(filter)); }, [filter]);
+
+  // Face lenses need the tracking model; fetch it the first time one is picked
+  useEffect(() => {
+    if (!filter.face) return;
+    let cancelled = false;
+    setLensState("loading");
+    loadFaceTracker().then(
+      () => !cancelled && setLensState("ready"),
+      () => !cancelled && setLensState("failed"),
+    );
+    return () => { cancelled = true; };
+  }, [filter.face]);
+  const lensLoading = !!filter.face && lensState === "loading";
 
   // Start / restart camera
   useEffect(() => {
@@ -115,9 +130,10 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
   // Live preview for pixel effects: draw the video into a small canvas and run the effect ~30fps
   useEffect(() => {
     const effect = filter.effect;
+    const face = filter.face;
     const canvas = fxCanvasRef.current;
     const video = videoRef.current;
-    if (!effect || !canvas || !video) return;
+    if ((!effect && !face) || !canvas || !video) return;
     const W = 400, H = 300;
     canvas.width = W;
     canvas.height = H;
@@ -128,11 +144,12 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
       if (now - last < 33 || !video.videoWidth) return;
       last = now;
       drawVideoCover(ctx, video, W, H, mirrored);
-      applyEffect(effect, ctx, W, H, now / 1000);
+      if (effect) applyEffect(effect, ctx, W, H, now / 1000);
+      if (face) drawFaceLens(face, ctx);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [filter.effect, mirrored, cameraReady]);
+  }, [filter.effect, filter.face, mirrored, cameraReady]);
 
   const capturePhoto = useCallback((): string | null => {
     const video = videoRef.current;
@@ -154,10 +171,11 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
     }
     drawFiltered(ctx, video, filter.css, sx, sy, sw, sh, 0, 0, PHOTO_W, PHOTO_H);
     if (filter.effect) applyEffect(filter.effect, ctx, PHOTO_W, PHOTO_H, performance.now() / 1000);
+    if (filter.face) drawFaceLens(filter.face, ctx);
     if (filter.fx) applyVintage(ctx, PHOTO_W, PHOTO_H, filter.fx);
     if (filter.dateStamp) drawDateStamp(ctx, PHOTO_W, PHOTO_H);
     return canvas.toDataURL("image/jpeg", 0.92);
-  }, [filter.css, filter.fx, filter.effect, filter.dateStamp, mirrored]);
+  }, [filter.css, filter.fx, filter.effect, filter.face, filter.dateStamp, mirrored]);
 
   const triggerFlash = useCallback(() => {
     if (flashMode === "off") return;
@@ -184,7 +202,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
   }, [timerSeconds, triggerFlash, capturePhoto]);
 
   const startCapture = useCallback(async () => {
-    if (isCapturing || !cameraReady || review) return;
+    if (isCapturing || !cameraReady || review || lensLoading) return;
     cancelRef.current = false;
     setIsCapturing(true);
     capturedRef.current = [];
@@ -203,7 +221,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
     if (!cancelRef.current && capturedRef.current.length > 0) setReview(capturedRef.current);
     setCapturedPhotos([]);
     setIsCapturing(false);
-  }, [isCapturing, cameraReady, review, config.count, takeShot]);
+  }, [isCapturing, cameraReady, review, lensLoading, config.count, takeShot]);
 
   /** Redo a single shot; cancelling keeps the original. */
   const retake = useCallback(async (index: number) => {
@@ -303,7 +321,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                   muted
                   onLoadedData={() => setCameraReady(true)}
                   className="absolute inset-0 w-full h-full object-cover transition-[filter] duration-200"
-                  style={{ transform: mirrored ? "scaleX(-1)" : "none", filter: filter.css, opacity: filter.effect ? 0 : 1 }}
+                  style={{ transform: mirrored ? "scaleX(-1)" : "none", filter: filter.css, opacity: filter.effect || filter.face ? 0 : 1 }}
                 />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center bg-[#1a1a1a] p-4">
@@ -320,7 +338,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                 </div>
               )}
 
-              {filter.effect && !cameraError && (
+              {(filter.effect || filter.face) && !cameraError && (
                 <canvas ref={fxCanvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
               )}
 
@@ -362,7 +380,9 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
               )}
 
               {filter.id !== "normal" && (
-                <span className="absolute bottom-3 left-3 z-10 bg-white rounded-full px-3 py-1.5 text-xs font-medium pointer-events-none">{filter.label}</span>
+                <span className="absolute bottom-3 left-3 z-10 bg-white rounded-full px-3 py-1.5 text-xs font-medium pointer-events-none">
+                  {lensLoading ? "Loading lens…" : filter.face && lensState === "failed" ? "Lens could not load" : filter.label}
+                </span>
               )}
               {filter.id === "normal" && !cameraError && (
                 <span className="absolute bottom-3 left-3 z-10 bg-white rounded-full px-3 py-1.5 text-xs font-medium pointer-events-none">Look at the camera</span>
@@ -391,7 +411,7 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
             </button>
             <button
               onClick={isCapturing ? cancelCapture : startCapture}
-              disabled={!isCapturing && (!cameraReady || !!cameraError)}
+              disabled={!isCapturing && (!cameraReady || !!cameraError || lensLoading)}
               aria-label={isCapturing ? "Cancel" : "Snap photo"}
               className={`w-20 h-20 lg:w-[88px] lg:h-[88px] shrink-0 rounded-full border-2 border-[#191d12] shadow-[4px_4px_0_#191d12] flex items-center justify-center cursor-pointer active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed ${isCapturing ? "bg-white" : "bg-[#fc79bd]"}`}
             >
