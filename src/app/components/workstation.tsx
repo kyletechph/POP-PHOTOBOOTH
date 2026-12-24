@@ -1,8 +1,9 @@
 import { useRef, useEffect, useState, useCallback, Fragment } from "react";
 import { Camera, Zap, Timer, SwitchCamera, X, RefreshCw } from "lucide-react";
-import { FILTERS, drawFiltered, applyVintage, GRAIN_URL } from "../lib/filters";
+import { FILTERS, drawFiltered, applyVintage, drawDateStamp, stampText, GRAIN_URL } from "../lib/filters";
 import { applyEffect, drawVideoCover } from "../lib/effects";
 import { FRAMES, STRIP_STYLES, PHOTO_W, PHOTO_H, assembleStrip } from "../lib/strips";
+import { CameraPicker } from "./camera-picker";
 
 export type CaptureMode = "solo" | "couple" | "family";
 
@@ -145,8 +146,9 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
     drawFiltered(ctx, video, filter.css, sx, sy, sw, sh, 0, 0, PHOTO_W, PHOTO_H);
     if (filter.effect) applyEffect(filter.effect, ctx, PHOTO_W, PHOTO_H, performance.now() / 1000);
     if (filter.fx) applyVintage(ctx, PHOTO_W, PHOTO_H, filter.fx);
+    if (filter.dateStamp) drawDateStamp(ctx, PHOTO_W, PHOTO_H);
     return canvas.toDataURL("image/jpeg", 0.92);
-  }, [filter.css, filter.fx, filter.effect, mirrored]);
+  }, [filter.css, filter.fx, filter.effect, filter.dateStamp, mirrored]);
 
   const triggerFlash = useCallback(() => {
     if (flashMode === "off") return;
@@ -242,6 +244,17 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
         </div>
       </div>
 
+      <div className="mb-6">
+        <CameraPicker
+          filterId={filterId}
+          disabled={isCapturing}
+          onPick={(camera) => {
+            setFilterId(camera.filterId);
+            setFlashMode(camera.flash);
+          }}
+        />
+      </div>
+
       {/* Mode selector */}
       <div className="flex flex-col items-center gap-3 sm:gap-4 mb-8 sm:mb-12 w-full">
         <p className="font-['Lexend',sans-serif] font-black text-[#191d12] text-xs sm:text-sm uppercase tracking-wide">CHOOSE YOUR CANVAS</p>
@@ -328,6 +341,12 @@ export function Workstation({ captureMode, onCaptureModeChange, onSessionComplet
                     <div key={i} className={`w-3 h-3 rounded-full border border-white ${i < photoProgress ? "bg-[#a3e635]" : "bg-white/40"}`} />
                   ))}
                 </div>
+              )}
+
+              {filter.dateStamp && !cameraError && (
+                <span className="absolute bottom-3 right-4 z-10 font-mono font-bold text-sm text-[#ff8a1f] pointer-events-none">
+                  {stampText(new Date())}
+                </span>
               )}
 
               {/* Filter badge */}

@@ -17,6 +17,8 @@ export interface CameraFilter {
   fx?: VintageFx;
   /** Pixel effect (warp / colour map / sticker lens) from effects.ts. */
   effect?: EffectId;
+  /** Burn an orange date stamp into the corner, like a disposable camera. */
+  dateStamp?: boolean;
   /** Picker section: "vintage" | "booth" | "snap". */
   group?: "vintage" | "booth" | "snap";
   /** CSS filter string — used for the live preview AND baked into the capture. */
@@ -35,6 +37,7 @@ export const FILTERS: CameraFilter[] = [
   { id: "kodak", label: "Warm Film", css: "sepia(0.3) saturate(1.5) contrast(1.1)", swatch: "#d98c2b", fx: { grain: 0.12, vignette: 0.3 } },
   { id: "lomo", label: "Lomo", css: "contrast(1.3) saturate(1.5)", swatch: "#a23b3b", fx: { grain: 0.1, vignette: 0.65 } },
   { id: "cyanotype", label: "Cyanotype", css: "grayscale(1) contrast(1.15) sepia(1) hue-rotate(160deg) saturate(2.2)", swatch: "#2f5d8a", fx: { grain: 0.1, vignette: 0.4 } },
+  { id: "disposable", label: "Disposable", css: "sepia(0.2) saturate(1.5) contrast(1.2) brightness(1.1)", swatch: "#f2c230", dateStamp: true, fx: { grain: 0.14, vignette: 0.4, tint: "#ff9a3c", tintAlpha: 0.08 } },
   // ---- Photo Booth effects (warps + colour maps) ----
   { id: "mirror", label: "Mirror", css: "none", swatch: "#c9a27e", effect: "mirror", group: "booth" },
   { id: "kaleido", label: "Kaleidoscope", css: "none", swatch: "#8a5a83", effect: "kaleido", group: "booth" },
@@ -198,5 +201,24 @@ export function applyVintage(ctx: CanvasRenderingContext2D, w: number, h: number
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   }
+  ctx.restore();
+}
+
+/** "12 24 '26" */
+export function stampText(date: Date) {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(date.getMonth() + 1)} ${two(date.getDate())} '${two(date.getFullYear() % 100)}`;
+}
+
+/** Draw the date stamp bottom-right, with the transform reset so it never mirrors. */
+export function drawDateStamp(ctx: CanvasRenderingContext2D, w: number, h: number, date = new Date()) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.font = `bold ${Math.round(h * 0.06)}px monospace`;
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ff8a1f";
+  ctx.shadowColor = "rgba(255,90,0,0.8)";
+  ctx.shadowBlur = h * 0.012;
+  ctx.fillText(stampText(date), w - w * 0.05, h - h * 0.06);
   ctx.restore();
 }
