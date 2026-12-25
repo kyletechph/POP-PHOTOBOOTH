@@ -8,7 +8,7 @@ interface Props {
 }
 
 export default function Questions({ items, onDone, onCancel }: Props) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>(() => Object.fromEntries(items.map((i) => [i.id, i.suggestion])));
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
 
@@ -19,7 +19,7 @@ export default function Questions({ items, onDone, onCancel }: Props) {
 
   return (
     <form className="questions" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
-      <p className="hint">Answer what you can. Leave a box empty to skip it.</p>
+      <p className="hint">These are suggested answers, not facts from your prompt. Change any that are wrong, or clear a box to skip it.</p>
       {items.map((item, i) => (
         <div key={item.id}>
           <label htmlFor={`q-${item.id}`}>{item.question}</label>
@@ -28,6 +28,7 @@ export default function Questions({ items, onDone, onCancel }: Props) {
             ref={i === 0 ? first : undefined}
             className="input"
             autoComplete="off"
+            onFocus={(e) => e.target.select()}
             value={answers[item.id] ?? ""}
             onChange={(e) => setAnswers({ ...answers, [item.id]: e.target.value })}
           />

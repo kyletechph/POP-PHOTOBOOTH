@@ -74,3 +74,9 @@ describe("matching", () => {
     expect(scorePrompt("Build a login form in React for me", custom).missing.map((i) => i.id)).not.toContain("code");
   });
 });
+
+describe("suggested answers", () => {
+  it.each(DEFAULT_CHECKLISTS)("$name has one for every item", (f) => {
+    expect(f.items.filter((i) => !i.suggestion?.trim()).map((i) => i.id)).toEqual([]);
+  });
+});
